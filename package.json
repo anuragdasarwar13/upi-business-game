@@ -1,0 +1,10 @@
+{
+  "name": "vyapar-pay",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node dev.mjs",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=20" }
+}

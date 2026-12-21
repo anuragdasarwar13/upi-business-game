@@ -58,6 +58,7 @@ li{margin-bottom:6px}
 <script>
 const KEY='vyapar-v1',START=15000,COL=['#e5484d','#0a9d6e','#2979ff','#f59e0b','#a43ed6','#0891b2'],AV=['🦁','🐯','🦚','🐘','🦊','🐼'];
 const PROPS=[['Mumbai',4000,600],['Delhi',3800,550],['Bengaluru',3500,500],['Hyderabad',3000,420],['Chennai',2800,400],['Pune',2500,350],['Kolkata',2400,320],['Ahmedabad',2200,300],['Jaipur',2000,260],['Lucknow',1800,230],['Nagpur',1500,200],['Indore',1200,160]];
+let online=null;
 let S={players:[],tx:[],own:{},turn:0,due:{},sound:true,dark:false},tab='Board',moving=false;
 try{S=JSON.parse(localStorage.getItem(KEY))||S}catch(e){}
 S.pos=S.pos||{};
@@ -68,7 +69,7 @@ const $=s=>document.querySelector(s),dlg=$('#dlg');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const inr=n=>'₹'+n.toLocaleString('en-IN');
 const P=id=>id==='bank'?{id:'bank',name:'Bank',upi:'bank@vyapar',av:'🏦',color:'#ffb000'}:S.players.find(p=>p.id===id);
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{if(online)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',3500)}
 function say(en,hi){
  if(!S.sound||!window.speechSynthesis)return;
@@ -89,7 +90,7 @@ function transfer(list){
  save();render();return true;
 }
 const opts=(sel,bank,none)=>(none?`<option value="">${none}</option>`:'')+[...alive(),...(bank?[P('bank')]:[])].map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${p.av} ${esc(p.name)} (${p.upi})</option>`).join('');
-function open(html){dlg.innerHTML=html+'<button onclick="dlg.close()">Close</button>';if(!dlg.open)dlg.showModal()}
+function open(html){dlg.innerHTML=html+'<button onclick="dlg.close()">Close</button>';dlg.setAttribute('aria-label',dlg.querySelector('h2')?.textContent||'Game dialog');if(!dlg.open)dlg.showModal()}
 function success(a,msg){open(`<div class="tick">✔</div><h2 style="text-align:center">${inr(a)} paid</h2><p style="text-align:center">${esc(msg)}</p>`)}
 const cur=()=>S.players[S.turn];
 const alive=()=>S.players.filter(p=>!p.out);
@@ -110,7 +111,7 @@ function doPay(){
 function propModal(i){
  const [city,price]=PROPS[i],rent=rentOf(i),o=S.own[i],me=cur(),here=SQ[S.pos[me.id]||0]===i;
  if(me.bot||me.out||moving)return;
- if(!o&&here)return open(`<h2>Buy ${city} for ${inr(price)}</h2><label>Split 50:50 with<select id="b">${list(humans(),'No split')}</select></label><button class="pri" onclick="buy(${i})">Pay and buy</button> `);
+ if(!o&&here)return open(`<h2>Buy ${city} for ${inr(price)}</h2><p>Current rent ${inr(rent)}</p><label>Split 50:50 with<select id="b">${list(humans(),'No split')}</select></label>${online?'<p><small>A split needs the other player’s approval.</small></p>':''}<button class="pri" onclick="buy(${i})">${online?'Buy or request split':'Pay and buy'}</button> `);
  if(o&&o.includes(me.id))return open(`<h2>${city}</h2><button onclick="sell(${i})">Sell to Bank for ${inr(price/2)}</button> `);
  if(o&&S.owe===i)return open(`<h2>${city}: rent ${inr(rent)}</h2><p>Owned by ${o.map(x=>esc(P(x).name)).join(' and ')}</p><label>Split rent with<select id="b">${list(humans().filter(p=>!o.includes(p.id)),'No split')}</select></label><button class="pri" onclick="payRent(${i})">Pay rent</button> `);
 }
@@ -183,7 +184,7 @@ function nextTurn(){
 let botBusy=false;
 const wait=ms=>new Promise(f=>setTimeout(f,ms));
 async function botTurn(){
- if(botBusy||!S.players.length||winner()||!cur().bot)return;
+ if(online||botBusy||!S.players.length||winner()||!cur().bot)return;
  botBusy=true;const game=S.players,p=cur();await wait(900);
  while(dlg.open||S.paused)await wait(500);
  if(S.players===game&&cur()===p){if(!p.out&&!S.rolled)await roll();await wait(1200);while(S.paused)await wait(500);if(S.players===game&&cur()===p)nextTurn()}
@@ -226,8 +227,8 @@ function render(){
  document.body.className=S.dark?'dark':'';$('#snd').textContent=S.sound?'🔊 Soundbox on':'🔇 Soundbox off';
  if(!S.players.length)return setup();
  $('#nav').innerHTML=['Board','Players','Properties','Passbook','Rules'].map(t=>`<button class="${t===tab?'on':''}" onclick="tab='${t}';render()">${t}</button>`).join('');
- const c=cur(),w=winner(),mine=!c.bot&&!c.out&&!w;
- let h=`<div class="card" style="--c:${(w||c).color}"><h2>${w?'🏆 '+esc(w.name)+' wins!':c.av+' '+esc(c.name)+'’s turn'}</h2><div class="row">${w?'':c.bot?'🤖 Computer is playing…':`${mine?'<button class="pri" onclick="payModal()">Send money</button><button onclick="loanModal()">Loan</button><button onclick="leaveAsk()">Leave game</button>':''}<button onclick="nextTurn()" ${S.rolled||c.out?'':'disabled'}>Next turn</button>`}</div></div>`;
+ const c=cur(),w=winner(),mine=!c.bot&&!c.out&&!w&&(!online||online.room?.me===c.id)&&!S.proposal;
+ let h=`<div class="card" style="--c:${(w||c).color}"><h2>${w?'🏆 '+esc(w.name)+' wins!':c.av+' '+esc(c.name)+'’s turn'}</h2><div class="row">${w?'':c.bot?'🤖 Computer is playing…':mine?`<button class="pri" onclick="payModal()">Send money</button><button onclick="loanModal()">Loan</button><button onclick="leaveAsk()">Leave game</button><button onclick="nextTurn()" ${S.rolled||c.out?'':'disabled'}>Next turn</button>`:'Waiting for the other player…'}</div></div>`;
  h+=`<div class="score">${S.players.map(p=>`<div style="--c:${p.color}">${p.av} <b>${esc(p.name)}</b><br>${p.out?'Out of game':p.funded?'Cash left '+inr(p.bal):'Gets money on first turn'}<br><small>Loan ${inr(p.loan||0)}</small></div>`).join('')}</div>`;
  if(tab==='Board')h+=`<div class="board">${SQ.map((q,i)=>{const city=typeof q==='number',o=city&&S.own[q];return `<div class="sq" style="grid-area:${CELL[i]};--o:${o?P(o[0]).color:'var(--line)'}"><b>${city?PROPS[q][0]:q}</b><br>${city?inr(PROPS[q][1]):q==='Chance'?'❓':q==='Start'?'🏁 +₹2,000':'☕'}<br>${alive().filter(p=>(S.pos[p.id]||0)===i).map(p=>`<span class="tk" style="--c:${p.color}" title="${esc(p.name)}">${p.av}</span>`).join('')}</div>`}).join('')}<div class="mid"><div class="die" aria-live="polite" aria-label="Die ${S.die||''}">${S.die?'⚀⚁⚂⚃⚄⚅'[S.die-1]:'🎲'}</div><button class="pri" onclick="roll()" ${S.rolled||!mine?'disabled':''}>Roll dice</button></div></div>`;
  if(tab==='Players')h+=`<div class="grid">${[...S.players,P('bank')].map(p=>`<div class="card" style="--c:${p.color}"><h3>${p.av} ${esc(p.name)}${p.bot?' 🤖':''}${p.out?' (bankrupt)':''}</h3><div class="amt">${p.id==='bank'?'Unlimited':inr(p.bal)}</div>${p.id==='bank'?'':`<small>Net worth ${inr(worth(p))}${S.due[p.id]?', penalty due '+inr(S.due[p.id]):''}</small>`}<div class="qr" data-u="${p.upi}"></div><p>${p.upi}</p>${mine&&p!==c&&!p.out?`<button onclick="payModal('${p.id}')">Pay ${esc(p.name)}</button>`:''}</div>`).join('')}</div>`;
@@ -244,5 +245,6 @@ function wipe(){S.players=[];S.tx=[];S.own={};S.due={};moving=false;save();dlg.c
 S.cap=S.cap||START;S.players.forEach(p=>{if(p.funded===undefined&&p.bal>0)p.funded=true});
 render();if(S.paused&&S.players.length)pause();
 </script>
+<script src="/online.js"></script>
 </body>
 </html>
