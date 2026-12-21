@@ -1,0 +1,24 @@
+import { mkdir, readFile, writeFile, copyFile, rm } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { resolve, dirname } from 'node:path';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const out = resolve(root, 'www');
+const apiBase = (process.env.VYAPAR_API_BASE || 'https://upi-business-game.vercel.app').replace(/\/$/, '');
+await rm(out, {recursive:true,force:true});
+await mkdir(out, {recursive:true});
+let html = await readFile(resolve(root,'index.html'),'utf8');
+html = html.replace(/https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/qrcodejs\/1\.0\.0\/qrcode\.min\.js/, './qrcode.min.js');
+html = html.replace(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/, '');
+html = html.replace('<h1>🪙 Vyapar Pay</h1>', '<h1><img class="game-mark" src="./icon.svg" alt=""> Vyapar Pay</h1>');
+html = html.replace('</head>', '<link rel="stylesheet" href="./mobile.css"><script>window.VYAPAR_API_BASE='+JSON.stringify(apiBase).replace(/</g,'\\u003c')+';</script>\n</head>');
+html = html.replace('</body>', '<script src="./mobile.js"></script>\n</body>');
+await writeFile(resolve(out,'index.html'),html);
+await copyFile(resolve(root,'online.js'),resolve(out,'online.js'));
+await copyFile(resolve(root,'mobile/mobile.js'),resolve(out,'mobile.js'));
+await copyFile(resolve(root,'mobile/mobile.css'),resolve(out,'mobile.css'));
+await copyFile(resolve(root,'mobile/icon.svg'),resolve(out,'icon.svg'));
+await copyFile(resolve(root,'node_modules/qrcodejs/qrcode.min.js'),resolve(out,'qrcode.min.js'));
+await copyFile(resolve(root,'privacy.html'),resolve(out,'privacy.html'));
+await copyFile(resolve(root,'node_modules/qrcodejs/LICENSE'),resolve(out,'qrcode-LICENSE.txt'));
+console.log('Mobile web assets prepared in www');

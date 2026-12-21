@@ -5,7 +5,7 @@ const localSetup = setup, localRender = render;
 const localActions = {roll, nextTurn, buy, payRent, sell, doPay, borrow, repay, leave, pause};
 
 async function roomRequest(action, extra={}) {
-  const response = await fetch('/api/room', {
+  const response = await fetch((window.VYAPAR_API_BASE || '') + '/api/room', {
     method:'POST', headers:{'Content-Type':'application/json'},
     body:JSON.stringify({action,code:online?.code,secret:online?.secret,...extra})
   });

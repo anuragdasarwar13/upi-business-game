@@ -1,0 +1,10 @@
+{
+  "appId": "com.vyaparpay.game",
+  "appName": "Vyapar Pay",
+  "webDir": "www",
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

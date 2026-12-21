@@ -4,7 +4,24 @@
   "type": "module",
   "scripts": {
     "dev": "node dev.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "mobile:web": "node scripts/build-mobile.mjs",
+    "mobile:android": "npm run mobile:web && cap sync android",
+    "mobile:ios": "npm run mobile:web && cap sync ios",
+    "mobile:icons": "node scripts/mobile-icons.mjs"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "qrcodejs": "^1.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
+    "sharp": "^0.35.6"
+  }
 }
